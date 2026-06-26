@@ -39,12 +39,15 @@ class C2RD_SR(CachePolicy):
         return self._retention_time_ms(func_id) - idle
 
     def check_ttl(self, current_time_ms):
+        self._begin_deletion_batch(current_time_ms)
+        self.ttl_scan_visits += len(self.warm)
         expired = []
         for fid in self.warm:
             if self._remaining_retention(fid, current_time_ms) <= 0:
                 expired.append(fid)
         for fid in expired:
             self.remove_from_cache(fid, "expiry", current_time_ms)
+        self._end_deletion_batch()
 
     def _select_victim(self, current_time_ms):
         """Min remaining retention, tie-break: min c_i/m_i, then LRU."""

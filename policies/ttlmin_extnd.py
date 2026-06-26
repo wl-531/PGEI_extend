@@ -39,6 +39,8 @@ class TTLminExtnd(CachePolicy):
 
     def check_ttl(self, current_time_ms):
         pressure = self._mem_used / self.M if self.M > 0 else 0.0
+        self._begin_deletion_batch(current_time_ms)
+        self.ttl_scan_visits += len(self.warm)
         expired = []
         for fid, value in self.warm.items():
             ttl = self._get_base_ttl(fid)
@@ -52,6 +54,7 @@ class TTLminExtnd(CachePolicy):
         for fid in expired:
             self.remove_from_cache(fid, "expiry", current_time_ms)
             self.ttl_expire_count += 1
+        self._end_deletion_batch()
 
     def on_request(self, timestamp_ms, func_id):
         self._update_iat(func_id, timestamp_ms)

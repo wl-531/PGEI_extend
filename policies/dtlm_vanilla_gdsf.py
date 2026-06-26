@@ -111,6 +111,8 @@ class DTLMVanillaGDSFPolicy(CachePolicy):
                 return
             self.ttl_layer_active_scans += 1
 
+        self._begin_deletion_batch(current_time)
+        self.ttl_scan_visits += len(self.warm_pool)
         for func_id in list(self.warm_pool):
             entry = self.warm_pool[func_id]
             if current_time - entry["load_time"] < self.t_protect_ms:
@@ -128,6 +130,7 @@ class DTLMVanillaGDSFPolicy(CachePolicy):
                     self.ttl_reclaim_count += 1
             elif self.physical_delete_requires_pressure:
                 self._clear_logical_expiry(entry)
+        self._end_deletion_batch()
 
     def on_request(self, timestamp_ms, func_id):
         if func_id in self.warm_pool:

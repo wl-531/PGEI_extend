@@ -57,6 +57,34 @@ def strip_runtime_seconds(value):
     return value
 
 
+# Read-only instrumentation keys added to metrics for the journal extension.
+# The sanity check below ignores them so it keeps comparing only pre-existing
+# fields against older baselines (which do not carry these keys).
+INSTRUMENTATION_METRIC_KEYS = {
+    "total_invocations",
+    "hit_count",
+    "hit_rate",
+    "cold_start_cost_proxy",
+    "deletion_batch_stats",
+    "deletion_interval_stats",
+    "decision_overhead",
+}
+
+
+def strip_instrumentation(payload):
+    if not isinstance(payload, dict):
+        return payload
+    cleaned = dict(payload)
+    metrics = cleaned.get("metrics")
+    if isinstance(metrics, dict):
+        cleaned["metrics"] = {
+            key: item
+            for key, item in metrics.items()
+            if key not in INSTRUMENTATION_METRIC_KEYS
+        }
+    return cleaned
+
+
 def make_table(title, rows, formatter):
     lines = [
         f"## {title}",
@@ -90,8 +118,10 @@ def build_sanity_lines(rows):
 
         baseline = load_json(baseline_path)
         fresh = rows[(m_ratio, 0.95)]
-        exact_json = "PASS" if fresh == baseline else "FAIL"
-        stable_equal = strip_runtime_seconds(fresh) == strip_runtime_seconds(baseline)
+        fresh_existing = strip_instrumentation(fresh)
+        baseline_existing = strip_instrumentation(baseline)
+        exact_json = "PASS" if fresh_existing == baseline_existing else "FAIL"
+        stable_equal = strip_runtime_seconds(fresh_existing) == strip_runtime_seconds(baseline_existing)
         stable_payload = "PASS" if stable_equal else "FAIL"
         note = "identical" if exact_json == "PASS" else "differs"
         lines.append(

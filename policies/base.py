@@ -18,6 +18,11 @@ class CachePolicy:
         self.current_cold_start_cause = None
         self.warmup_end_ms = None
         self._last_cold_admitted = True
+        # --- read-only instrumentation (C metrics); counters/logs only ---
+        self.eviction_candidate_comparisons = 0
+        self.ttl_scan_visits = 0
+        self.deletion_batches = []
+        self._open_batch = None
 
     def _get_cache_container(self):
         if hasattr(self, "warm_pool"):
@@ -65,6 +70,14 @@ class CachePolicy:
         entry = container[func_id]
         m_i = entry.get("m_i", 0.0)
 
+        # instrumentation only: candidate-set size proxy + open reclaim batch
+        if reason == "eviction":
+            self.eviction_candidate_comparisons += len(container)
+        if self._open_batch is not None:
+            self._open_batch["count"] += 1
+            self._open_batch["mem_freed_mb"] += m_i
+            self._open_batch["cost_proxy_freed"] += self.functions_info[func_id]["c_i"]
+
         del container[func_id]
         self._set_memory_used(max(0.0, current_memory_used - m_i))
         self.last_removal_reason[func_id] = reason
@@ -75,6 +88,16 @@ class CachePolicy:
             "memory_utilization": memory_utilization,
         })
         return entry
+
+    def _begin_deletion_batch(self, ts):
+        """Open a reclaim episode; removals via remove_from_cache accumulate into it."""
+        self._open_batch = {"timestamp": ts, "count": 0, "mem_freed_mb": 0.0, "cost_proxy_freed": 0.0}
+
+    def _end_deletion_batch(self):
+        """Close the episode, keeping it only if it actually freed something."""
+        if self._open_batch is not None and self._open_batch["count"] > 0:
+            self.deletion_batches.append(self._open_batch)
+        self._open_batch = None
 
     def on_request(self, timestamp_ms, func_id):
         self._last_cold_admitted = True  # 每次请求重置，防止旧状态残留

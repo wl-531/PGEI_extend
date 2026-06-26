@@ -30,6 +30,8 @@ class AdaptiveTTL_LRU(CachePolicy):
         self.last_arrival[func_id] = timestamp_ms
 
     def check_ttl(self, current_time_ms):
+        self._begin_deletion_batch(current_time_ms)
+        self.ttl_scan_visits += len(self.warm)
         expired = []
         for fid, value in self.warm.items():
             ttl = self._get_ttl(fid)
@@ -37,6 +39,7 @@ class AdaptiveTTL_LRU(CachePolicy):
                 expired.append(fid)
         for fid in expired:
             self.remove_from_cache(fid, "expiry", current_time_ms)
+        self._end_deletion_batch()
 
     def on_request(self, timestamp_ms, func_id):
         self._update_iat(func_id, timestamp_ms)

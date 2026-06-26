@@ -19,6 +19,7 @@ from policies.adaptive_ttl_gdsf import AdaptiveTTL_GDSF
 from policies.ttlmin_extnd import TTLminExtnd
 from policies.dtlm import DTLM
 from policies.dtlm_ei import DTLMExpInf
+from policies.dtlm_watermark import DTLMExpInfWatermark
 from policies.dtlm_vanilla_gdsf import DTLMVanillaGDSF
 from policies.c2rd import C2RD_SR
 
@@ -38,6 +39,7 @@ POLICY_MAP = {
     "dtlm": DTLM,
     "dtlm_vanilla_gdsf": DTLMVanillaGDSF,
     "ei_dtlm": DTLMExpInf,
+    "ei_dtlm_watermark": DTLMExpInfWatermark,
     "c2rd_sr": C2RD_SR,
 }
 
@@ -329,7 +331,8 @@ def run_divergence_pair(data, dtlm_config, gdsf_config, snapshot_interval_sec=60
 
 def run_single(data, policy_name, M_ratio, cold_start_scale=1.0, policy_kwargs=None,
                output_path=None, warmup_days=DEFAULT_WARMUP_DAYS,
-               warn_threshold_seconds=DEFAULT_WARN_THRESHOLD_SECONDS):
+               warn_threshold_seconds=DEFAULT_WARN_THRESHOLD_SECONDS,
+               save_deletion_log=False):
     """Run a single experiment from preloaded data."""
     functions_info = _scale_functions_info(data["functions_info"], cold_start_scale)
     stream = data["stream"]
@@ -384,6 +387,22 @@ def run_single(data, policy_name, M_ratio, cold_start_scale=1.0, policy_kwargs=N
     with open(path, "w", encoding="utf-8") as f:
         json.dump(result, f, indent=2)
     print(f"SAVED: {path}")
+
+    # Opt-in only: dump raw deletion log + reclaim batches to a sidecar file,
+    # never into the main result JSON.
+    if save_deletion_log:
+        sidecar_path = f"{os.path.splitext(path)[0]}.deletion_log.json"
+        with open(sidecar_path, "w", encoding="utf-8") as f:
+            json.dump(
+                {
+                    "deletion_log": policy.deletion_log,
+                    "deletion_batches": policy.deletion_batches,
+                },
+                f,
+                indent=2,
+            )
+        print(f"SAVED: {sidecar_path}")
+
     return result
 
 

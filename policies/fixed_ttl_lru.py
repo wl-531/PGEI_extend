@@ -11,6 +11,8 @@ class FixedTTL_LRU(CachePolicy):
         self.ttl_expire_count = 0
 
     def check_ttl(self, current_time_ms):
+        self._begin_deletion_batch(current_time_ms)
+        self.ttl_scan_visits += len(self.warm)
         expired = [
             fid
             for fid, value in self.warm.items()
@@ -19,6 +21,7 @@ class FixedTTL_LRU(CachePolicy):
         for fid in expired:
             self.remove_from_cache(fid, "expiry", current_time_ms)
             self.ttl_expire_count += 1
+        self._end_deletion_batch()
 
     def on_request(self, timestamp_ms, func_id):
         if func_id in self.warm:
