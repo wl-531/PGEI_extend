@@ -33,6 +33,9 @@ class DTLMExpInfWatermark(DTLMExpInf):
         if self._last_ttl_scan_ms is not None and current_time - self._last_ttl_scan_ms < self.ttl_scan_interval_ms:
             return
         self._last_ttl_scan_ms = current_time
+        # instrumentation only: visited-container count per scan, before the pressure branch
+        # (parent-symmetric; captures warm_pool size at scan start)
+        self.ttl_scan_visits += len(self.warm_pool)
 
         # 2. current memory pressure
         pressure = self.current_memory / self.M if self.M > 0 else 0.0
@@ -64,9 +67,13 @@ class DTLMExpInfWatermark(DTLMExpInf):
             (fid for fid, entry in self.warm_pool.items() if entry["logically_expired"]),
             key=lambda fid: self.warm_pool[fid]["priority"],
         )
+        # instrumentation only: wrap just the physical-deletion drain (parent-symmetric);
+        # the low-pressure early-return path above never opens a batch.
+        self._begin_deletion_batch(current_time)
         for victim in expired:
             if pressure <= self.p_low:
                 break
             self._remove(victim, "expiry", current_time)
             self.ttl_reclaim_count += 1
             pressure = self.current_memory / self.M if self.M > 0 else 0.0
+        self._end_deletion_batch()
