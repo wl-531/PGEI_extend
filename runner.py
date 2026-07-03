@@ -19,6 +19,7 @@ from policies.adaptive_ttl_gdsf import AdaptiveTTL_GDSF
 from policies.ttlmin_extnd import TTLminExtnd
 from policies.dtlm import DTLM
 from policies.dtlm_ei import DTLMExpInf
+from policies.dtlm_ondemand import DTLMExpInfOnDemand
 from policies.dtlm_watermark import DTLMExpInfWatermark
 from policies.dtlm_vanilla_gdsf import DTLMVanillaGDSF
 from policies.c2rd import C2RD_SR
@@ -39,6 +40,7 @@ POLICY_MAP = {
     "dtlm": DTLM,
     "dtlm_vanilla_gdsf": DTLMVanillaGDSF,
     "ei_dtlm": DTLMExpInf,
+    "ei_dtlm_ondemand": DTLMExpInfOnDemand,
     "ei_dtlm_watermark": DTLMExpInfWatermark,
     "c2rd_sr": C2RD_SR,
 }
